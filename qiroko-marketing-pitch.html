@@ -301,7 +301,7 @@ window.goatcounter={path:function(p){
 </script>
 <script data-goatcounter="https://ahujadiclip.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </head>
-<body>
+<body class="gated">
 <div id="progress" aria-hidden="true"></div>
 
 <div class="entry" id="entry" role="dialog" aria-modal="true" aria-labelledby="entry-title">
@@ -602,6 +602,11 @@ addEventListener('scroll',function(){
   fixLink.classList.toggle('on',inPlan);
 },{passive:true});
 
+// Visitor name lives only for this page session (in memory, never stored),
+// so the entry gate asks again on every fresh visit / reload.
+var sessionName='';
+try{localStorage.removeItem('qiroko-entry-name');}catch(e){}
+
 // GoatCounter events: who the link was for (?for=) rides along in every title
 function forParam(){
   try{return new URLSearchParams(location.search).get('for')||'';}catch(e){return '';}
@@ -613,9 +618,8 @@ function gcEvent(path,title){
 }
 document.querySelectorAll('a[href*="wa.me"]').forEach(function(a){
   a.addEventListener('click',function(){
-    var f=forParam(),saved=null;
-    try{saved=localStorage.getItem('qiroko-entry-name');}catch(e){}
-    var who=saved&&saved!=='guest'?saved:(f||'unknown');
+    var f=forParam();
+    var who=sessionName&&sessionName!=='guest'?sessionName:(f||'unknown');
     gcEvent('whatsapp-click','WhatsApp click: '+who+(f?' (for='+f+')':''));
   });
 });
@@ -626,9 +630,7 @@ document.querySelectorAll('a[href*="wa.me"]').forEach(function(a){
   if(!form)return;
   var nameInput=document.getElementById('fb-name');
   var textInput=document.getElementById('fb-text');
-  var saved=null;
-  try{saved=localStorage.getItem('qiroko-entry-name');}catch(e){}
-  if(saved&&saved!=='guest')nameInput.value=saved;
+  if(sessionName&&sessionName!=='guest')nameInput.value=sessionName;
   var visitorName='You';
   form.addEventListener('submit',function(ev){
     ev.preventDefault();
@@ -702,11 +704,11 @@ document.querySelectorAll('a[href*="wa.me"]').forEach(function(a){
   });
 })();
 
-// entry gate: ask name once, greet, remember returning visitors
+// entry gate: first thing on every visit and every reload — no stored
+// bypass. The name is kept in memory for this session only.
 (function(){
-  var KEY='qiroko-entry-name';
   var gate=document.getElementById('entry');
-  if(!gate)return;
+  if(!gate){document.body.classList.remove('gated');return;}
   function personalize(name){
     if(!name||name==='guest')return;
     var note=document.querySelector('.head-note');
@@ -714,9 +716,6 @@ document.querySelectorAll('a[href*="wa.me"]').forEach(function(a){
     var fbName=document.getElementById('fb-name');
     if(fbName&&!fbName.value)fbName.value=name;
   }
-  var saved=null;
-  try{saved=localStorage.getItem(KEY);}catch(e){}
-  if(saved){personalize(saved);gate.remove();return;}
   document.body.classList.add('gated');
   var form=document.getElementById('entry-form');
   var input=document.getElementById('entry-name');
@@ -727,14 +726,11 @@ document.querySelectorAll('a[href*="wa.me"]').forEach(function(a){
     window.scrollTo(0,0);
     setTimeout(function(){gate.remove();},700);
   }
-  function remember(value){
-    try{localStorage.setItem(KEY,value);}catch(e){}
-  }
   form.addEventListener('submit',function(ev){
     ev.preventDefault();
     var name=input.value.trim().replace(/\s+/g,' ');
     if(!name){input.focus();return;}
-    remember(name);
+    sessionName=name;
     personalize(name);
     var f=forParam();
     gcEvent('entry-name','Entry: '+name+(f?' (for='+f+')':''));
@@ -744,7 +740,7 @@ document.querySelectorAll('a[href*="wa.me"]').forEach(function(a){
     setTimeout(reveal,1150);
   });
   skip.addEventListener('click',function(){
-    remember('guest');
+    sessionName='guest';
     var f=forParam();
     gcEvent('entry-skip','Entry skipped'+(f?' (for='+f+')':''));
     reveal();
